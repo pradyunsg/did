@@ -291,10 +291,8 @@ async def lookup_local_git(
     print()
 
     did_something = False
-    for item in config.directory.iterdir():  # noqa: F821
-        if not (item / ".git").exists():
-            continue
-
+    for git_dir in config.directory.glob("**/.git/"):  # noqa: F821
+        item = git_dir.parent
         process = subprocess.run(
             command, cwd=item, capture_output=True, encoding="utf-8"
         )
