@@ -16,11 +16,42 @@ import rich
 import tomli
 from gidgethub import BadRequest, RedirectionException
 from gidgethub.httpx import GitHubAPI
-from httpx_cache import AsyncClient, Client, FileCache
+from hishel import AsyncSqliteStorage, SyncSqliteStorage
+from hishel.httpx import AsyncCacheClient, SyncCacheClient
 from pydantic import BaseModel, DirectoryPath, Field, HttpUrl
+from rich.console import Console
 from rich.markup import escape
 
-CACHE = FileCache()
+ASYNC_STORAGE = AsyncSqliteStorage()
+SYNC_STORAGE = SyncSqliteStorage()
+
+
+def _get_console() -> Console:
+    """Get a Rich console with appropriate width settings.
+
+    When output is directed to a file (non-TTY), disable text wrapping
+    by setting a very large width. For terminal output, use default behavior.
+    """
+    if sys.stdout.isatty():
+        # Terminal output - use default Rich behavior
+        return Console()
+    else:
+        # File output - disable text wrapping by setting a very large width
+        return Console(width=10000, legacy_windows=False)
+
+
+def _get_stderr_console() -> Console:
+    """Get a Rich console for stderr with appropriate width settings.
+
+    When stderr is directed to a file (non-TTY), disable text wrapping
+    by setting a very large width. For terminal output, use default behavior.
+    """
+    if sys.stderr.isatty():
+        # Terminal output - use default Rich behavior
+        return Console(stderr=True)
+    else:
+        # File output - disable text wrapping by setting a very large width
+        return Console(stderr=True, width=10000, legacy_windows=False)
 
 
 class GitHubSearchConfiguration(BaseModel):
@@ -90,7 +121,8 @@ def repository_from_repo_url(url: str) -> str:
 
 
 def _log_entry(repo: str, text: str, *, url: str) -> None:
-    rich.print(f"- [blue bold link={url}]{escape(repo)}[/] -- {escape(text)}")
+    console = _get_console()
+    console.print(f"- [blue bold link={url}]{escape(repo)}[/] -- {escape(text)}")
 
 
 async def _github_search(
@@ -243,7 +275,7 @@ async def _github_events(
 async def lookup_github(
     config: GitHubConfiguration, *, since: date, until: date
 ) -> None:
-    async with AsyncClient(cache=CACHE) as client:
+    async with AsyncCacheClient(storage=ASYNC_STORAGE) as client:
         gh = GitHubAPI(
             client,
             "pradyunsg-did",
@@ -253,10 +285,12 @@ async def lookup_github(
         try:
             await gh.getitem("rate_limit")
         except BadRequest as e:
-            rich.print(f"[bold][red]GitHub token issue[/]:[/] {e}", file=sys.stderr)
+            console = _get_stderr_console()
+            console.print(f"[bold][red]GitHub token issue[/]:[/] {e}")
             raise Stop()
         except RedirectionException as e:
-            rich.print(f"[bold][red]GitHub URL issue[/]:[/] {e}", file=sys.stderr)
+            console = _get_stderr_console()
+            console.print(f"[bold][red]GitHub URL issue[/]:[/] {e}")
             raise Stop()
 
         print(f"## {config.api.host} (GitHub)")
@@ -333,7 +367,7 @@ async def lookup_discourse(
 
     def get_bounded_user_actions():
         offset = 0
-        client = Client(cache=CACHE, headers=headers)
+        client = SyncCacheClient(storage=SYNC_STORAGE, headers=headers)
         while True:
             print(f"<!-- offset: {offset} -->")
             response = client.request(
