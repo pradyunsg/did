@@ -17,7 +17,7 @@ dependencies = [
   "click",
   "gidgethub",
   "httpx",
-  "httpx_cache",
+  "hishel[async]",
   "tomli",
   "pydantic",
 ]

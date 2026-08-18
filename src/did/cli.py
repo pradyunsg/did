@@ -5,7 +5,7 @@ from typing import Literal
 
 import click
 import httpx
-import httpx_cache
+import hishel
 import rich.traceback
 
 from .lookups import load_configuration, run_configuration
@@ -125,7 +125,7 @@ def convert_to_range(period: str) -> tuple[date, date]:
 def did():
     """Present statistics about what I did."""
     rich.traceback.install(
-        suppress=[asyncio, httpx, httpx_cache, click], show_locals=True
+        suppress=[asyncio, httpx, hishel, click], show_locals=True
     )
 
 
