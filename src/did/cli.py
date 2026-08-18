@@ -67,7 +67,7 @@ def get_last_period(today: date, period: Period) -> tuple[str, date, date]:
         period_ref = start_date.strftime("%B %Y")
     elif period == "quarter":
         end_date = previous_quarter(today)
-        start_date = date(end_date.year, end_date.month - 3, 1)
+        start_date = date(end_date.year, end_date.month - 2, 1)
         period_ref = start_date.strftime(f"Q{start_date.month // 3 + 1} %Y")
     elif period == "year":
         start_date = date(today.year - 1, 1, 1)
