@@ -152,7 +152,7 @@ async def _github_search(
             f"..{until.strftime(GITHUB_DATE_FORMAT)}"
         )
     )
-    url = f"search/{config.kind}?q={{q}}"
+    url = f"search/{config.kind}?q={{q}}&advanced_search=true"
 
     item = None
     try:
