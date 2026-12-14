@@ -16,14 +16,14 @@ from typing import Literal
 import tomli
 from gidgethub import BadRequest, RedirectionException
 from gidgethub.httpx import GitHubAPI
-from hishel import AsyncSqliteStorage, SyncSqliteStorage
-from hishel.httpx import AsyncCacheClient, SyncCacheClient
+from hishel import AsyncSqliteStorage, SqliteStorage
+from hishel.httpx2 import AsyncCacheClient, CacheClient
 from pydantic import BaseModel, DirectoryPath, Field, HttpUrl
 from rich.console import Console
 from rich.markup import escape
 
 ASYNC_STORAGE = AsyncSqliteStorage()
-SYNC_STORAGE = SyncSqliteStorage()
+SYNC_STORAGE = SqliteStorage()
 
 
 def _get_console() -> Console:
@@ -266,7 +266,7 @@ async def _github_events(
 async def lookup_github(
     config: GitHubConfiguration, *, since: date, until: date
 ) -> None:
-    async with AsyncCacheClient(storage=ASYNC_STORAGE) as client:
+    async with AsyncCacheClient(storage=ASYNC_STORAGE, rfc=True) as client:
         gh = GitHubAPI(
             client,
             "pradyunsg-did",
@@ -361,7 +361,7 @@ async def lookup_discourse(
 
     def get_bounded_user_actions():
         offset = 0
-        client = SyncCacheClient(storage=SYNC_STORAGE, headers=headers)
+        client = CacheClient(storage=SYNC_STORAGE, headers=headers, rfc=True)
         while True:
             print(f"<!-- offset: {offset} -->")
             response = client.request(
