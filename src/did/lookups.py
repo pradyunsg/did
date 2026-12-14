@@ -15,7 +15,7 @@ from typing import Literal
 
 import click
 import tomli
-from gidgethub import BadRequest, RedirectionException
+from gidgethub import BadRequest, HTTPException, InvalidField, RedirectionException
 from gidgethub.httpx import GitHubAPI
 from hishel import AsyncSqliteStorage, SqliteStorage
 from hishel.httpx2 import AsyncCacheClient, CacheClient
@@ -155,23 +155,31 @@ async def _github_search(
     url = f"search/{config.kind}?q={{q}}"
 
     item = None
-    async for item in gh.getiter(url, {"q": search_term}):
-        if "commit" in item:
-            _log_entry(
-                repo=f"{item['repository']['full_name']}@{item['sha'][:8]}",
-                text=item["commit"]["message"].partition("\n")[0],
-                url=item["html_url"],
-            )
-        else:
-            assert "title" in item
-            repo = repository_from_repo_url(item["repository_url"])
-            if "number" in item:
-                repo += f"#{item['number']}"
-            _log_entry(
-                repo=repo,
-                text=item["title"],
-                url=item["html_url"],
-            )
+    try:
+        async for item in gh.getiter(url, {"q": search_term}):
+            if "commit" in item:
+                _log_entry(
+                    repo=f"{item['repository']['full_name']}@{item['sha'][:8]}",
+                    text=item["commit"]["message"].partition("\n")[0],
+                    url=item["html_url"],
+                )
+            else:
+                assert "title" in item
+                repo = repository_from_repo_url(item["repository_url"])
+                if "number" in item:
+                    repo += f"#{item['number']}"
+                _log_entry(
+                    repo=repo,
+                    text=item["title"],
+                    url=item["html_url"],
+                )
+    except HTTPException as exc:
+        message = f"GitHub search failed ({config.heading}): {exc}"
+        if isinstance(exc, InvalidField) and isinstance(exc.errors, list):
+            for error in exc.errors:
+                if isinstance(error, dict) and error.get("message"):
+                    message += f"\n-> {error['message']}"
+        raise RuntimeError(f"{message}\nQuery: `{search_term}`") from None
     if item is None:
         print("Nothing.")
     print()
