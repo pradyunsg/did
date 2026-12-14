@@ -12,7 +12,6 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
-import rich
 import tomli
 from gidgethub import BadRequest, RedirectionException
 from gidgethub.httpx import GitHubAPI
@@ -140,7 +139,7 @@ async def _github_search(
     url = f"search/{config.kind}?q={{q}}"
 
     item = None
-    async for item in gh.getiter(url, dict(q=search_term)):
+    async for item in gh.getiter(url, {"q": search_term}):
         if "commit" in item:
             _log_entry(
                 repo=f"{item['repository']['full_name']}@{item['sha'][:8]}",
@@ -178,15 +177,9 @@ async def _github_events(
         # Determine date for the event
         if event_type == "CommitCommentEvent":
             date_string = event["payload"]["comment"]["updated_at"]
-        elif event_type == "CreateEvent":
+        elif event_type in {"CreateEvent", "DeleteEvent", "ForkEvent"}:
             date_string = event["created_at"]
-        elif event_type == "DeleteEvent":
-            date_string = event["created_at"]
-        elif event_type == "ForkEvent":
-            date_string = event["created_at"]
-        elif event_type == "IssueCommentEvent":
-            date_string = event["payload"]["issue"]["updated_at"]
-        elif event_type == "IssuesEvent":
+        elif event_type in {"IssueCommentEvent", "IssuesEvent"}:
             date_string = event["payload"]["issue"]["updated_at"]
         elif event_type == "PublicEvent":
             raise NotImplementedError(json.dumps(event, indent=2))
@@ -196,9 +189,7 @@ async def _github_events(
             date_string = event["payload"]["review"]["submitted_at"]
         elif event_type == "PullRequestReviewCommentEvent":
             date_string = event["payload"]["comment"]["updated_at"]
-        elif event_type == "PushEvent":
-            date_string = event["created_at"]
-        elif event_type == "ReleaseEvent":
+        elif event_type in {"PushEvent", "ReleaseEvent"}:
             date_string = event["created_at"]
         elif event_type == "SponsorshipEvent":
             raise NotImplementedError(json.dumps(event, indent=2))
@@ -325,7 +316,7 @@ async def lookup_local_git(
     print()
 
     did_something = False
-    for git_dir in config.directory.glob("**/.git/"):  # noqa: F821
+    for git_dir in config.directory.glob("**/.git/"):
         item = git_dir.parent
         process = subprocess.run(
             command, cwd=item, capture_output=True, encoding="utf-8"
