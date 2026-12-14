@@ -18,6 +18,7 @@ dependencies = [
   "gidgethub>=6.0.1",
   "httpx2",
   "hishel[httpx2]>=2.1",
+  "platformdirs",
   "tomli",
   "pydantic",
 ]

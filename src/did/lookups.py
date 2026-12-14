@@ -18,12 +18,10 @@ from gidgethub import BadRequest, RedirectionException
 from gidgethub.httpx import GitHubAPI
 from hishel import AsyncSqliteStorage, SqliteStorage
 from hishel.httpx2 import AsyncCacheClient, CacheClient
+from platformdirs import user_cache_path
 from pydantic import BaseModel, DirectoryPath, Field, HttpUrl
 from rich.console import Console
 from rich.markup import escape
-
-ASYNC_STORAGE = AsyncSqliteStorage()
-SYNC_STORAGE = SqliteStorage()
 
 
 def _get_console() -> Console:
@@ -266,7 +264,10 @@ async def _github_events(
 async def lookup_github(
     config: GitHubConfiguration, *, since: date, until: date
 ) -> None:
-    async with AsyncCacheClient(storage=ASYNC_STORAGE, rfc=True) as client:
+    storage = AsyncSqliteStorage(
+        database_path=user_cache_path("did") / "hishel_cache_v2.db"
+    )
+    async with AsyncCacheClient(storage=storage, rfc=True) as client:
         gh = GitHubAPI(
             client,
             "pradyunsg-did",
@@ -361,32 +362,35 @@ async def lookup_discourse(
 
     def get_bounded_user_actions():
         offset = 0
-        client = CacheClient(storage=SYNC_STORAGE, headers=headers, rfc=True)
-        while True:
-            print(f"<!-- offset: {offset} -->")
-            response = client.request(
-                "GET",
-                f"{config.instance}/user_actions.json",
-                params={
-                    "offset": offset,
-                    "username": config.username,
-                    "filter": "1,4,5",
-                },
-            )
-            actions = response.json()["user_actions"]
+        storage = SqliteStorage(
+            database_path=user_cache_path("did") / "hishel_cache_v2.db"
+        )
+        with CacheClient(storage=storage, headers=headers, rfc=True) as client:
+            while True:
+                print(f"<!-- offset: {offset} -->")
+                response = client.request(
+                    "GET",
+                    f"{config.instance}/user_actions.json",
+                    params={
+                        "offset": offset,
+                        "username": config.username,
+                        "filter": "1,4,5",
+                    },
+                )
+                actions = response.json()["user_actions"]
 
-            for item in actions:
-                created_at = datetime.strptime(
-                    item["created_at"], "%Y-%m-%dT%H:%M:%S.%f%z"
-                ).date()
-                offset += 1
-                if created_at > until:
-                    # Need older events, still.
-                    continue
-                if created_at < since:
-                    # We're now past the boundary that we needed to look at.
-                    return
-                yield item
+                for item in actions:
+                    created_at = datetime.strptime(
+                        item["created_at"], "%Y-%m-%dT%H:%M:%S.%f%z"
+                    ).date()
+                    offset += 1
+                    if created_at > until:
+                        # Need older events, still.
+                        continue
+                    if created_at < since:
+                        # We're now past the boundary that we needed to look at.
+                        return
+                    yield item
 
     print(f"## {config.instance} (Discourse)")
     print()
