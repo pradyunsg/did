@@ -147,7 +147,9 @@ def between(since: datetime, until: datetime):
 @click.argument("period", type=click.Choice(["week", "month", "quarter", "year"]))
 def last(period: Period):
     """stats for previous [period header time]"""
-    period_ref, since, until = get_last_period(today=date.today(), period=period)
+    period_ref, since, until = get_last_period(
+        today=datetime.now().astimezone().date(), period=period
+    )
     print(f"# Status update for {period_ref} ({since} to {until})")
     main(since=since, until=until)
 
@@ -156,7 +158,9 @@ def last(period: Period):
 @click.argument("period", type=click.Choice(["week", "month", "quarter", "year"]))
 def this(period: Period):
     """stats for current [period header time]"""
-    period_ref, since, until = get_this_period(today=date.today(), period=period)
+    period_ref, since, until = get_this_period(
+        today=datetime.now().astimezone().date(), period=period
+    )
     print(f"# Status update for {period_ref} ({since} to {until}*)")
     main(since=since, until=until)
 
@@ -164,7 +168,7 @@ def this(period: Period):
 @did.command("yesterday")
 def yesterday_():
     """stats for previous day"""
-    yesterday = date.today() - days(1)
+    yesterday = datetime.now().astimezone().date() - days(1)
 
     print(f"# Log items for {yesterday}")
     main(since=yesterday, until=yesterday)
@@ -173,7 +177,7 @@ def yesterday_():
 @did.command("today")
 def today_():
     """stats for current day"""
-    today = date.today()
+    today = datetime.now().astimezone().date()
 
     print(f"# Log items for {today}*")
     main(since=today, until=today)
@@ -184,7 +188,11 @@ def today_():
 def month_(month: datetime):
     """stats for given month"""
     if month.year == 1900:
-        start = date(year=date.today().year, month=month.month, day=month.day)
+        start = date(
+            year=datetime.now().astimezone().date().year,
+            month=month.month,
+            day=month.day,
+        )
     else:
         start = month.date()
 
@@ -220,7 +228,7 @@ def in_(period: str):
 def since_(since: datetime):
     """stats starting from given date"""
     since = since.date()
-    until = date.today()
+    until = datetime.now().astimezone().date()
 
     print(f"# Log items since {since} (until {until}*)")
     main(since=since, until=until)

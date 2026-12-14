@@ -111,7 +111,6 @@ async def run_configuration(config: Configuration, *, since: date, until: date) 
 
 
 # -- GitHub ----------------------------------------------------------------------------
-GITHUB_DATETIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 GITHUB_DATE_FORMAT = "%Y-%m-%d"
 
 
@@ -167,7 +166,7 @@ async def _github_events(
     print("### All events (reverse chronological)")
     print()
 
-    if (date.today() - until) > timedelta(days=90):
+    if (datetime.now().astimezone().date() - until) > timedelta(days=90):
         print("GitHub's event history does not go this far back.")
         print()
         return
@@ -197,7 +196,7 @@ async def _github_events(
             print(f"<!-- ignoring {event_type} -->")
             continue
 
-        event_date = datetime.strptime(date_string, GITHUB_DATETIME_FORMAT).date()
+        event_date = datetime.strptime(date_string, "%Y-%m-%dT%H:%M:%S%z").date()
 
         # Timeline check
         if event_date > until:
@@ -351,8 +350,6 @@ async def lookup_discourse(
     See https://github.com/discourse/discourse/blob/5e534e5/app/models/user_action.rb
     for the filter codes, and what they mean.
     """
-    DISCOURSE_DATETIME_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
-
     _one_hour_in_seconds = 60 * 60
     headers = {"cache-control": f"max-age={_one_hour_in_seconds}"}
 
@@ -374,7 +371,7 @@ async def lookup_discourse(
 
             for item in actions:
                 created_at = datetime.strptime(
-                    item["created_at"], DISCOURSE_DATETIME_FORMAT
+                    item["created_at"], "%Y-%m-%dT%H:%M:%S.%f%z"
                 ).date()
                 offset += 1
                 if created_at > until:
