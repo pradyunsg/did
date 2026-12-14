@@ -4,6 +4,7 @@ This is where logic lives to load the configuration file and perform the lookups
 for "what was done between this period".
 """
 
+import asyncio
 import json
 import subprocess
 import sys
@@ -317,8 +318,13 @@ async def lookup_local_git(
     did_something = False
     for git_dir in config.directory.glob("**/.git/"):
         item = git_dir.parent
-        process = subprocess.run(
-            command, cwd=item, capture_output=True, encoding="utf-8"
+        process = await asyncio.to_thread(
+            subprocess.run,
+            command,
+            cwd=item,
+            capture_output=True,
+            encoding="utf-8",
+            check=False,
         )
         if process.stderr or process.returncode:
             print(f"<!-- Encountered error: {item}")
