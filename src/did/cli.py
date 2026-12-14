@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta
 from typing import Literal
 
 import click
+import gidgethub
 import hishel
 import httpx2
 import rich.traceback
@@ -125,7 +126,7 @@ def convert_to_range(period: str) -> tuple[date, date]:
 def did():
     """Present statistics about what I did."""
     rich.traceback.install(
-        suppress=[asyncio, httpx2, hishel, click], show_locals=True
+        suppress=[asyncio, httpx2, hishel, click, gidgethub], show_locals=True
     )
 
 

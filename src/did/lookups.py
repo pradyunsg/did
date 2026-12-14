@@ -13,13 +13,22 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
+import click
 import tomli
 from gidgethub import BadRequest, RedirectionException
 from gidgethub.httpx import GitHubAPI
 from hishel import AsyncSqliteStorage, SqliteStorage
 from hishel.httpx2 import AsyncCacheClient, CacheClient
 from platformdirs import user_cache_path
-from pydantic import BaseModel, DirectoryPath, Field, HttpUrl
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    DirectoryPath,
+    Field,
+    HttpUrl,
+    SecretStr,
+    ValidationError,
+)
 from rich.console import Console
 from rich.markup import escape
 
@@ -64,7 +73,7 @@ class GitHubEventsConfiguration(BaseModel):
 
 class GitHubConfiguration(BaseModel):
     api: HttpUrl
-    token: str
+    token: SecretStr
 
     search: list[GitHubSearchConfiguration] = []
     events: list[GitHubEventsConfiguration] = []
@@ -80,6 +89,8 @@ class DiscourseConfiguration(BaseModel):
 
 
 class Configuration(BaseModel):
+    model_config = ConfigDict(hide_input_in_errors=True)
+
     local_git: list[LocalGitConfiguration] = Field(alias="local-git", default=[])
     github: list[GitHubConfiguration] = []
     discourse: list[DiscourseConfiguration] = []
@@ -91,10 +102,17 @@ class Stop(Exception):
 
 
 def load_configuration() -> Configuration:
-    with Path("~/.did/config.ignore.toml").expanduser().open("rb") as f:
-        data = tomli.load(f)
+    try:
+        with Path("~/.did/config.ignore.toml").expanduser().open("rb") as f:
+            data = tomli.load(f)
 
-    return Configuration.model_validate(data)
+        return Configuration.model_validate(data)
+    except tomli.TOMLDecodeError:
+        # Parser errors may contain sensitive input, so use a fixed message.
+        raise click.ClickException("Could not parse configuration as TOML.") from None
+    except ValidationError as exc:
+        # hide_input_in_errors keeps raw configuration out of this message.
+        raise click.ClickException(f"Invalid configuration:\n{exc}") from None
 
 
 async def run_configuration(config: Configuration, *, since: date, until: date) -> None:
@@ -272,7 +290,7 @@ async def lookup_github(
             client,
             "pradyunsg-did",
             base_url=str(config.api),
-            oauth_token=config.token,
+            oauth_token=config.token.get_secret_value(),
         )
         try:
             await gh.getitem("rate_limit")
